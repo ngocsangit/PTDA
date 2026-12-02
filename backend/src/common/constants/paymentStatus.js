@@ -1,0 +1,2 @@
+﻿const PAYMENT_STATUS = { UNPAID: "UNPAID", PAID: "PAID", FAILED: "FAILED" };
+module.exports = { PAYMENT_STATUS };

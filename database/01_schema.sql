@@ -1,0 +1,2 @@
+﻿-- Do DB phụ trách: tạo bảng theo thứ tự phụ thuộc, khóa chính, khóa ngoại, ràng buộc.
+-- Bảng vai_tro chỉ có 2 giá trị: CUSTOMER, ADMIN.

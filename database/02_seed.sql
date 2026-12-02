@@ -1,0 +1,1 @@
+﻿-- Dữ liệu mẫu: 2 role, 1 ADMIN, vài CUSTOMER, 50 thuốc mẫu, lô thuốc, mã giảm giá, đơn hàng đủ trạng thái.

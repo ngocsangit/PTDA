@@ -1,0 +1,16 @@
+﻿# bí mật và cấu hình riêng
+.env
+*.pem
+# thư viện và bản build
+node_modules/
+dist/
+build/
+# ảnh đơn thuốc của khách hàng (dữ liệu nhạy cảm)
+backend/storage/prescriptions/*
+!backend/storage/prescriptions/.gitkeep
+# công cụ soạn thảo
+.vs/
+.vscode/
+.idea/
+*.log
+.DS_Store

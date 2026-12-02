@@ -1,0 +1,9 @@
+﻿// Do DB phụ trách. Chạy: npx prisma db pull, rồi đổi tên model bằng @@map và @map
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
