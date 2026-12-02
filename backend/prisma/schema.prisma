@@ -1,4 +1,11 @@
-﻿// Do DB phụ trách. Chạy: npx prisma db pull, rồi đổi tên model bằng @@map và @map
+﻿// ============================================================================
+// HỆ THỐNG WEBSITE BÁN THUỐC TRỰC TUYẾN PHARMACITY (NHÓM 11 - 20261IT6071004)
+// Tệp: backend/prisma/schema.prisma
+// Mô tả: Ánh xạ toàn bộ 20 bảng MySQL (database/01_schema.sql) sang Prisma ORM.
+//        Giữ tên model/field tiếng Anh theo quy chuẩn backend, dùng @@map/@map
+//        trỏ chính xác tới tên bảng và cột tiếng Việt trong MySQL.
+// ============================================================================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,3 +14,477 @@ datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
+
+// ============================================================================
+// ENUMS (Khớp 1-1 với backend/src/common/constants/* và MySQL ENUM)
+// ============================================================================
+
+enum RoleCode {
+  CUSTOMER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  INACTIVE
+}
+
+enum DeliveryArea {
+  NOI_THANH
+  NGOAI_THANH
+  TINH_KHAC
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED_AMOUNT
+}
+
+enum DeliveryMethod {
+  DELIVERY
+  PICKUP
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+}
+
+enum PaymentMethod {
+  COD
+  BANK_TRANSFER
+  E_WALLET
+}
+
+enum PrescriptionFileExt {
+  jpg
+  jpeg
+  png
+}
+
+enum PrescriptionStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum QuestionStatus {
+  WAITING
+  ANSWERED
+}
+
+// ============================================================================
+// MODELS
+// ============================================================================
+
+model Role {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  code      RoleCode @unique(map: "uq_vai_tro_ma") @map("ma_vai_tro")
+  name      String   @map("ten_vai_tro") @db.VarChar(100)
+  desc      String?  @map("mo_ta") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("ngay_tao") @db.DateTime(0)
+
+  users User[]
+
+  @@map("vai_tro")
+}
+
+model User {
+  id                Int        @id @default(autoincrement()) @db.UnsignedInt
+  fullName          String     @map("ho_ten") @db.VarChar(150)
+  email             String?    @unique(map: "uq_nguoi_dung_email") @db.VarChar(150)
+  phone             String?    @unique(map: "uq_nguoi_dung_sdt") @map("so_dien_thoai") @db.VarChar(20)
+  passwordHash      String     @map("mat_khau_hash") @db.VarChar(255)
+  roleId            Int        @map("vai_tro_id") @db.UnsignedInt
+  failedAccessCount Int        @default(0) @map("so_lan_dang_nhap_sai") @db.UnsignedInt
+  lockoutEnd        DateTime?  @map("khoa_den_luc") @db.DateTime(0)
+  status            UserStatus @default(ACTIVE) @map("trang_thai")
+  lastLoginAt       DateTime?  @map("lan_dang_nhap_cuoi") @db.DateTime(0)
+  createdAt         DateTime   @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt         DateTime   @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  role                  Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_nguoi_dung_vai_tro")
+  addresses             Address[]
+  cart                  Cart?
+  orders                Order[]              @relation("OrderCustomer")
+  questions             Question[]           @relation("QuestionAuthor")
+  answers               Answer[]             @relation("AnswerAuthor")
+  auditLogs             AuditLog[]
+  notifications         Notification[]
+  updatedCategories     Category[]           @relation("CategoryUpdatedBy")
+  updatedMedicines      Medicine[]           @relation("MedicineUpdatedBy")
+  importedBatches       MedicineBatch[]      @relation("BatchImportedBy")
+  createdPromotions     Promotion[]          @relation("PromotionCreatedBy")
+  orderStatusChanges    OrderStatusHistory[] @relation("OrderStatusActor")
+  reviewedPrescriptions Prescription[]       @relation("PrescriptionReviewer")
+
+  @@index([roleId], map: "idx_nguoi_dung_vai_tro")
+  @@map("nguoi_dung")
+}
+
+model Address {
+  id            Int          @id @default(autoincrement()) @db.UnsignedInt
+  userId        Int          @map("nguoi_dung_id") @db.UnsignedInt
+  recipientName String       @map("ho_ten_nguoi_nhan") @db.VarChar(150)
+  phone         String       @map("so_dien_thoai") @db.VarChar(20)
+  streetAddress String       @map("dia_chi_chi_tiet") @db.VarChar(255)
+  ward          String?      @map("phuong_xa") @db.VarChar(100)
+  district      String?      @map("quan_huyen") @db.VarChar(100)
+  city          String       @map("tinh_thanh") @db.VarChar(100)
+  area          DeliveryArea @default(NOI_THANH) @map("khu_vuc")
+  isDefault     Boolean      @default(false) @map("mac_dinh")
+  createdAt     DateTime     @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt     DateTime     @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_dia_chi_nguoi_dung")
+  orders Order[]
+
+  @@index([userId, isDefault], map: "idx_dia_chi_nguoi_dung")
+  @@map("dia_chi")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  code        String   @unique(map: "uq_nhom_thuoc_ma") @map("ma_nhom") @db.VarChar(50)
+  name        String   @map("ten_nhom") @db.VarChar(150)
+  description String?  @map("mo_ta") @db.Text
+  isVisible   Boolean  @default(true) @map("dang_hien_thi")
+  updatedById Int?     @map("nguoi_sua_id") @db.UnsignedInt
+  createdAt   DateTime @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt   DateTime @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  updatedBy User?      @relation("CategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_nhom_thuoc_nguoi_sua")
+  medicines Medicine[]
+
+  @@index([isVisible], map: "idx_nhom_thuoc_hien_thi")
+  @@map("nhom_thuoc")
+}
+
+model Manufacturer {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  code      String   @unique(map: "uq_nsx_ma") @map("ma_nsx") @db.VarChar(50)
+  name      String   @map("ten_nsx") @db.VarChar(150)
+  country   String?  @map("quoc_gia") @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("dang_hoat_dong")
+  createdAt DateTime @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt DateTime @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  medicines Medicine[]
+
+  @@index([name], map: "idx_nsx_ten")
+  @@map("nha_san_xuat")
+}
+
+model Medicine {
+  id                       Int      @id @default(autoincrement()) @db.UnsignedInt
+  code                     String   @unique(map: "uq_thuoc_ma") @map("ma_thuoc") @db.VarChar(50)
+  name                     String   @map("ten_thuoc") @db.VarChar(255)
+  nameUnsigned             String   @map("ten_khong_dau") @db.VarChar(255)
+  activeIngredient         String   @map("hoat_chat") @db.VarChar(255)
+  activeIngredientUnsigned String   @map("hoat_chat_khong_dau") @db.VarChar(255)
+  categoryId               Int      @map("nhom_thuoc_id") @db.UnsignedInt
+  manufacturerId           Int      @map("nha_san_xuat_id") @db.UnsignedInt
+  price                    Decimal  @map("gia_ban") @db.Decimal(12, 2)
+  unit                     String   @map("don_vi_tinh") @db.VarChar(50)
+  imageUrl                 String?  @map("hinh_anh_url") @db.VarChar(500)
+  ingredients              String   @map("thanh_phan") @db.Text
+  usage                    String   @map("cong_dung") @db.Text
+  dosage                   String   @map("lieu_dung") @db.Text
+  notes                    String?  @map("luu_y") @db.Text
+  isPrescription           Boolean  @default(false) @map("la_thuoc_ke_don")
+  isHidden                 Boolean  @default(false) @map("da_an")
+  minStockLevel            Int      @default(10) @map("ton_toi_thieu") @db.UnsignedInt
+  updatedById              Int?     @map("nguoi_sua_id") @db.UnsignedInt
+  createdAt                DateTime @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt                DateTime @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  category     Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_thuoc_nhom")
+  manufacturer Manufacturer    @relation(fields: [manufacturerId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_thuoc_nsx")
+  updatedBy    User?           @relation("MedicineUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_thuoc_nguoi_sua")
+  batches      MedicineBatch[]
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  questions    Question[]
+
+  @@index([nameUnsigned], map: "idx_thuoc_ten_kd")
+  @@index([activeIngredientUnsigned], map: "idx_thuoc_hc_kd")
+  @@index([categoryId, isHidden, price], map: "idx_thuoc_nhom_gia")
+  @@index([manufacturerId], map: "idx_thuoc_nsx")
+  @@fulltext([name, nameUnsigned, activeIngredient, activeIngredientUnsigned], map: "ft_thuoc_tim_kiem")
+  @@map("thuoc")
+}
+
+model MedicineBatch {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  medicineId    Int      @map("thuoc_id") @db.UnsignedInt
+  batchNumber   String   @map("so_lo") @db.VarChar(80)
+  expiryDate    DateTime @map("han_dung") @db.Date
+  importedQty   Int      @map("so_luong_nhap") @db.UnsignedInt
+  remainingQty  Int      @map("so_luong_ton") @db.UnsignedInt
+  importPrice   Decimal? @map("gia_nhap") @db.Decimal(12, 2)
+  importedAt    DateTime @default(now()) @map("ngay_nhap") @db.DateTime(0)
+  importedById  Int?     @map("nguoi_nhap_id") @db.UnsignedInt
+  notes         String?  @map("ghi_chu") @db.VarChar(255)
+
+  medicine   Medicine          @relation(fields: [medicineId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_lo_thuoc_thuoc")
+  importedBy User?             @relation("BatchImportedBy", fields: [importedById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_lo_thuoc_nguoi_nhap")
+  exports    InventoryExport[]
+
+  @@unique([medicineId, batchNumber], map: "uq_lo_thuoc_solo")
+  @@index([medicineId, expiryDate, remainingQty], map: "idx_lo_thuoc_fefo")
+  @@map("lo_thuoc")
+}
+
+model Cart {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int      @unique(map: "uq_gio_hang_nguoi_dung") @map("nguoi_dung_id") @db.UnsignedInt
+  createdAt DateTime @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt DateTime @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_gio_hang_nguoi_dung")
+  items CartItem[]
+
+  @@map("gio_hang")
+}
+
+model CartItem {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  cartId     Int      @map("gio_hang_id") @db.UnsignedInt
+  medicineId Int      @map("thuoc_id") @db.UnsignedInt
+  quantity   Int      @map("so_luong") @db.UnsignedInt
+  addedAt    DateTime @default(now()) @map("ngay_them") @db.DateTime(0)
+  updatedAt  DateTime @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  cart     Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_chi_tiet_gio_gio_hang")
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_chi_tiet_gio_thuoc")
+
+  @@unique([cartId, medicineId], map: "uq_chi_tiet_gio_thuoc")
+  @@index([medicineId], map: "idx_chi_tiet_gio_thuoc")
+  @@map("chi_tiet_gio")
+}
+
+model Promotion {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  code           String       @unique(map: "uq_ma_giam_gia_code") @map("ma_code") @db.VarChar(50)
+  campaignName   String       @map("ten_chuong_trinh") @db.VarChar(200)
+  description    String?      @map("mo_ta") @db.Text
+  discountType   DiscountType @map("loai_giam")
+  discountValue  Decimal      @map("gia_tri") @db.Decimal(12, 2)
+  maxDiscountAmt Decimal?     @map("giam_toi_da") @db.Decimal(12, 2)
+  minOrderValue  Decimal      @default(0) @map("don_toi_thieu") @db.Decimal(12, 2)
+  startDate      DateTime     @map("ngay_bat_dau") @db.DateTime(0)
+  endDate        DateTime     @map("ngay_ket_thuc") @db.DateTime(0)
+  maxUses        Int          @map("luot_toi_da") @db.UnsignedInt
+  usedCount      Int          @default(0) @map("luot_da_dung") @db.UnsignedInt
+  isActive       Boolean      @default(true) @map("dang_hoat_dong")
+  createdById    Int?         @map("nguoi_tao_id") @db.UnsignedInt
+  createdAt      DateTime     @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt      DateTime     @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  createdBy User?   @relation("PromotionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_mgg_nguoi_tao")
+  orders    Order[]
+
+  @@index([isActive, startDate, endDate], map: "idx_mgg_thoi_han")
+  @@map("ma_giam_gia")
+}
+
+model Order {
+  id                   Int            @id @default(autoincrement()) @db.UnsignedInt
+  orderCode            String         @unique(map: "uq_don_hang_ma") @map("ma_don") @db.VarChar(40)
+  userId               Int            @map("nguoi_dung_id") @db.UnsignedInt
+  addressId            Int?           @map("dia_chi_id") @db.UnsignedInt
+  recipientName        String         @map("ten_nguoi_nhan") @db.VarChar(150)
+  recipientPhone       String         @map("sdt_nguoi_nhan") @db.VarChar(20)
+  shippingAddress      String         @map("dia_chi_giao") @db.VarChar(500)
+  deliveryMethod       DeliveryMethod @default(DELIVERY) @map("hinh_thuc_nhan")
+  shippingFee          Decimal        @default(0) @map("phi_giao") @db.Decimal(12, 2)
+  promotionId          Int?           @map("ma_giam_gia_id") @db.UnsignedInt
+  subtotalAmount       Decimal        @map("tien_hang") @db.Decimal(12, 2)
+  discountAmount       Decimal        @default(0) @map("tien_giam") @db.Decimal(12, 2)
+  totalAmount          Decimal        @map("tong_tien") @db.Decimal(12, 2)
+  status               OrderStatus    @default(PENDING) @map("trang_thai")
+  paymentStatus        PaymentStatus  @default(UNPAID) @map("trang_thai_thanh_toan")
+  requiresPrescription Boolean        @default(false) @map("can_don_thuoc")
+  cancelReason         String?        @map("ly_do_huy") @db.VarChar(500)
+  notes                String?        @map("ghi_chu") @db.VarChar(500)
+  createdAt            DateTime       @default(now()) @map("ngay_tao") @db.DateTime(0)
+  updatedAt            DateTime       @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  user          User                 @relation("OrderCustomer", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_don_hang_nguoi_dung")
+  address       Address?             @relation(fields: [addressId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_don_hang_dia_chi")
+  promotion     Promotion?           @relation(fields: [promotionId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_don_hang_mgg")
+  items         OrderItem[]
+  exports       InventoryExport[]
+  statusHistory OrderStatusHistory[]
+  payments      Payment[]
+  prescription  Prescription?
+
+  @@index([userId, createdAt], map: "idx_don_hang_nguoi_dung")
+  @@index([status, createdAt], map: "idx_don_hang_trang_thai")
+  @@index([status, createdAt, totalAmount], map: "idx_don_hang_bao_cao")
+  @@map("don_hang")
+}
+
+model OrderItem {
+  id                   Int     @id @default(autoincrement()) @db.UnsignedInt
+  orderId              Int     @map("don_hang_id") @db.UnsignedInt
+  medicineId           Int     @map("thuoc_id") @db.UnsignedInt
+  medicineNameSnapshot String  @map("ten_thuoc_luc_mua") @db.VarChar(255)
+  quantity             Int     @map("so_luong") @db.UnsignedInt
+  unitPrice            Decimal @map("don_gia") @db.Decimal(12, 2)
+  lineTotal            Decimal @map("thanh_tien") @db.Decimal(12, 2)
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_chi_tiet_don_don_hang")
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_chi_tiet_don_thuoc")
+
+  @@unique([orderId, medicineId], map: "uq_chi_tiet_don_thuoc")
+  @@index([medicineId], map: "idx_chi_tiet_don_thuoc")
+  @@map("chi_tiet_don")
+}
+
+model InventoryExport {
+  id          Int       @id @default(autoincrement()) @db.UnsignedInt
+  orderId     Int       @map("don_hang_id") @db.UnsignedInt
+  batchId     Int       @map("lo_thuoc_id") @db.UnsignedInt
+  quantity    Int       @map("so_luong") @db.UnsignedInt
+  isRestocked Boolean   @default(false) @map("da_hoan_ton")
+  exportedAt  DateTime  @default(now()) @map("ngay_xuat") @db.DateTime(0)
+  restockedAt DateTime? @map("ngay_hoan") @db.DateTime(0)
+
+  order Order         @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_xuat_kho_don_hang")
+  batch MedicineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_xuat_kho_lo_thuoc")
+
+  @@index([orderId], map: "idx_xuat_kho_don")
+  @@index([batchId], map: "idx_xuat_kho_lo")
+  @@map("xuat_kho")
+}
+
+model OrderStatusHistory {
+  id        Int         @id @default(autoincrement()) @db.UnsignedInt
+  orderId   Int         @map("don_hang_id") @db.UnsignedInt
+  status    OrderStatus @map("trang_thai")
+  note      String?     @map("ghi_chu") @db.VarChar(500)
+  actorId   Int?        @map("nguoi_thuc_hien_id") @db.UnsignedInt
+  changedAt DateTime    @default(now()) @map("thoi_gian") @db.DateTime(0)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_lstt_don_hang")
+  actor User? @relation("OrderStatusActor", fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_lstt_nguoi_thuc_hien")
+
+  @@index([orderId, changedAt], map: "idx_lstt_don_hang")
+  @@map("lich_su_trang_thai")
+}
+
+model Payment {
+  id              Int           @id @default(autoincrement()) @db.UnsignedInt
+  orderId         Int           @map("don_hang_id") @db.UnsignedInt
+  method          PaymentMethod @map("phuong_thuc")
+  amount          Decimal       @map("so_tien") @db.Decimal(12, 2)
+  status          PaymentStatus @default(UNPAID) @map("trang_thai")
+  transactionCode String?       @unique(map: "uq_thanh_toan_ma_gd") @map("ma_giao_dich") @db.VarChar(100)
+  gatewayResponse String?       @map("phan_hoi_cong_tt") @db.VarChar(255)
+  createdAt       DateTime      @default(now()) @map("ngay_tao") @db.DateTime(0)
+  paidAt          DateTime?     @map("ngay_thanh_toan") @db.DateTime(0)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_thanh_toan_don_hang")
+
+  @@index([orderId, status], map: "idx_thanh_toan_don")
+  @@map("thanh_toan")
+}
+
+model Prescription {
+  id              Int                 @id @default(autoincrement()) @db.UnsignedInt
+  orderId         Int                 @unique(map: "uq_don_thuoc_don_hang") @map("don_hang_id") @db.UnsignedInt
+  imagePath       String              @map("duong_dan_anh") @db.VarChar(500)
+  originalName    String              @map("ten_tep_goc") @db.VarChar(255)
+  fileExt         PrescriptionFileExt @map("dinh_dang")
+  fileSizeBytes   Int                 @map("kich_thuoc_byte") @db.UnsignedInt
+  status          PrescriptionStatus  @default(PENDING_REVIEW) @map("trang_thai")
+  reviewerId      Int?                @map("nguoi_duyet_id") @db.UnsignedInt
+  rejectionReason String?             @map("ly_do_tu_choi") @db.VarChar(500)
+  submittedAt     DateTime            @default(now()) @map("ngay_gui") @db.DateTime(0)
+  reviewedAt      DateTime?           @map("ngay_duyet") @db.DateTime(0)
+
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_don_thuoc_don_hang")
+  reviewer User? @relation("PrescriptionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_don_thuoc_nguoi_duyet")
+
+  @@index([status, submittedAt], map: "idx_don_thuoc_trang_thai")
+  @@map("don_thuoc")
+}
+
+model Question {
+  id         Int            @id @default(autoincrement()) @db.UnsignedInt
+  userId     Int            @map("nguoi_dung_id") @db.UnsignedInt
+  medicineId Int?           @map("thuoc_id") @db.UnsignedInt
+  content    String         @map("noi_dung") @db.Text
+  status     QuestionStatus @default(WAITING) @map("trang_thai")
+  createdAt  DateTime       @default(now()) @map("ngay_gui") @db.DateTime(0)
+
+  user     User      @relation("QuestionAuthor", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_cau_hoi_nguoi_dung")
+  medicine Medicine? @relation(fields: [medicineId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_cau_hoi_thuoc")
+  answers  Answer[]
+
+  @@index([userId, createdAt], map: "idx_cau_hoi_nguoi_dung")
+  @@index([status, createdAt], map: "idx_cau_hoi_trang_thai")
+  @@map("cau_hoi")
+}
+
+model Answer {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  questionId Int      @map("cau_hoi_id") @db.UnsignedInt
+  responderId Int     @map("nguoi_tra_loi_id") @db.UnsignedInt
+  content    String   @map("noi_dung") @db.Text
+  createdAt  DateTime @default(now()) @map("ngay_tra_loi") @db.DateTime(0)
+
+  question  Question @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_tra_loi_cau_hoi")
+  responder User     @relation("AnswerAuthor", fields: [responderId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_tra_loi_nguoi_tra_loi")
+
+  @@index([questionId, createdAt], map: "idx_tra_loi_cau_hoi")
+  @@map("tra_loi")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId     Int?     @map("nguoi_dung_id") @db.UnsignedInt
+  action     String   @map("hanh_dong") @db.VarChar(100)
+  targetType String   @map("doi_tuong") @db.VarChar(100)
+  targetId   Int?     @map("doi_tuong_id") @db.UnsignedInt
+  oldValue   Json?    @map("gia_tri_cu")
+  newValue   Json?    @map("gia_tri_moi")
+  ipAddress  String?  @map("dia_chi_ip") @db.VarChar(45)
+  createdAt  DateTime @default(now()) @map("thoi_gian") @db.DateTime(0)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_nhat_ky_nguoi_dung")
+
+  @@index([userId, createdAt], map: "idx_nhat_ky_nguoi_dung")
+  @@index([action, createdAt], map: "idx_nhat_ky_hanh_dong")
+  @@index([createdAt], map: "idx_nhat_ky_thoi_gian")
+  @@map("nhat_ky")
+}
+
+model Notification {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId    Int      @map("nguoi_dung_id") @db.UnsignedInt
+  title     String   @map("tieu_de") @db.VarChar(200)
+  content   String   @map("noi_dung") @db.VarChar(500)
+  type      String   @map("loai") @db.VarChar(50)
+  refId     Int?     @map("lien_ket_id") @db.UnsignedInt
+  isRead    Boolean  @default(false) @map("da_doc")
+  createdAt DateTime @default(now()) @map("ngay_tao") @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_thong_bao_nguoi_dung")
+
+  @@index([userId, isRead, createdAt], map: "idx_thong_bao_user_doc")
+  @@map("thong_bao")
+}
+
