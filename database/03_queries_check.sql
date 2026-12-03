@@ -14,7 +14,7 @@ SELECT
   t.ma_thuoc,
   t.ten_thuoc,
   nt.ten_nhom,
-  nsx.ten_nsx,
+  th.ten_thuong_hieu,
   t.gia_ban,
   t.la_thuoc_ke_don,
   t.da_an,
@@ -24,10 +24,10 @@ SELECT
   MIN(CASE WHEN l.han_dung > CURDATE() AND l.so_luong_ton > 0 THEN l.han_dung END) AS han_dung_gan_nhat
 FROM `thuoc` t
 JOIN `nhom_thuoc` nt ON nt.id = t.nhom_thuoc_id
-JOIN `nha_san_xuat` nsx ON nsx.id = t.nha_san_xuat_id
+JOIN `thuong_hieu` th ON th.id = t.thuong_hieu_id
 LEFT JOIN `lo_thuoc` l ON l.thuoc_id = t.id
 GROUP BY
-  t.id, t.ma_thuoc, t.ten_thuoc, nt.ten_nhom, nsx.ten_nsx,
+  t.id, t.ma_thuoc, t.ten_thuoc, nt.ten_nhom, th.ten_thuong_hieu,
   t.gia_ban, t.la_thuoc_ke_don, t.da_an, t.ton_toi_thieu;
 
 -- 2. View cảnh báo lô thuốc sắp hết hạn (< 90 ngày) hoặc đã hết hạn (US11)
@@ -86,7 +86,7 @@ SELECT 'vai_tro' AS ten_bang, COUNT(*) AS so_dong FROM `vai_tro`
 UNION ALL SELECT 'nguoi_dung', COUNT(*) FROM `nguoi_dung`
 UNION ALL SELECT 'dia_chi', COUNT(*) FROM `dia_chi`
 UNION ALL SELECT 'nhom_thuoc', COUNT(*) FROM `nhom_thuoc`
-UNION ALL SELECT 'nha_san_xuat', COUNT(*) FROM `nha_san_xuat`
+UNION ALL SELECT 'thuong_hieu', COUNT(*) FROM `thuong_hieu`
 UNION ALL SELECT 'thuoc', COUNT(*) FROM `thuoc`
 UNION ALL SELECT 'lo_thuoc', COUNT(*) FROM `lo_thuoc`
 UNION ALL SELECT 'gio_hang', COUNT(*) FROM `gio_hang`

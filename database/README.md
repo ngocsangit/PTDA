@@ -6,10 +6,10 @@ Tài liệu quản lý và vận hành phần CSDL của dự án **Website bán
 
 | Tệp | Mục đích |
 | :--- | :--- |
-| [`01_schema.sql`](./01_schema.sql) | Tạo database `pharmacity` (MySQL 8.0, `utf8mb4_unicode_ci`) và **20 bảng** theo đúng thứ tự phụ thuộc, đầy đủ khóa chính, khóa ngoại, `UNIQUE`, `CHECK`, `ENUM`, `INDEX` và `FULLTEXT INDEX`. |
-| [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu kiểm thử: 2 vai trò (`CUSTOMER`, `ADMIN`), 6 tài khoản (1 `ADMIN`, 5 `CUSTOMER`), 8 địa chỉ, 8 nhóm thuốc, 10 nhà sản xuất, **50 thuốc mẫu**, **62 lô thuốc**, 5 mã giảm giá, **12 đơn hàng** đủ 6 trạng thái, thanh toán, đơn thuốc, hỏi đáp tư vấn, nhật ký và thông báo. |
+| [`01_schema.sql`](./01_schema.sql) | Tạo database `pharmacity` (MySQL 8.0, `utf8mb4_unicode_ci`) và **20 bảng** theo đúng thứ tự phụ thuộc, toàn bộ khóa chính `INT UNSIGNED AUTO_INCREMENT` (tránh lỗi `BigInt` khi trả JSON), đầy đủ khóa ngoại, `UNIQUE`, `CHECK`, `INDEX` và `FULLTEXT INDEX`; cột trạng thái dùng `VARCHAR` + `CHECK` để Prisma khai báo `String`. |
+| [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu kiểm thử: 2 vai trò (`CUSTOMER`, `ADMIN`), 6 tài khoản (1 `ADMIN`, 5 `CUSTOMER`), 8 địa chỉ, 8 nhóm thuốc, 10 thương hiệu, **50 thuốc mẫu**, **62 lô thuốc**, 5 mã giảm giá, **12 đơn hàng** đủ 6 trạng thái, thanh toán, đơn thuốc, hỏi đáp tư vấn, nhật ký và thông báo. |
 | [`03_queries_check.sql`](./03_queries_check.sql) | Bộ **4 View** (`vw_thuoc_ton_kho_hop_le`, `vw_canh_bao_lo_thuoc`, `vw_doanh_thu_theo_ngay`, `vw_top_10_thuoc_ban_chay`) và các câu truy vấn kiểm thử tìm kiếm không dấu, xuất lô FEFO, kiểm tra số dòng. |
-| [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma) | Ánh xạ 1-1 toàn bộ 20 bảng MySQL sang 20 Model Prisma tiếng Anh (`Role`, `User`, `Address`, `Category`, `Manufacturer`, `Medicine`, `MedicineBatch`, `Cart`, `CartItem`, `Promotion`, `Order`, `OrderItem`, `InventoryExport`, `OrderStatusHistory`, `Payment`, `Prescription`, `Question`, `Answer`, `AuditLog`, `Notification`) bằng `@@map` và `@map`. |
+| [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma) | Ánh xạ 1-1 toàn bộ 20 bảng MySQL sang 20 Model Prisma tiếng Anh khớp Mục 7.2 Kế hoạch phân công (`Role`, `User`, `Address`, `Category`, `Brand`, `Medicine`, `Batch`, `StockOut`, `Cart`, `CartItem`, `Promotion`, `Order`, `OrderItem`, `OrderStatusHistory`, `Payment`, `Prescription`, `Question`, `Answer`, `AuditLog`, `Notification`) bằng `@@map` và `@map`. |
 
 ## 2. Sơ đồ ERD & Ảnh Database (`database/erd/`)
 

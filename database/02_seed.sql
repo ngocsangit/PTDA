@@ -33,7 +33,7 @@ TRUNCATE TABLE `chi_tiet_gio`;
 TRUNCATE TABLE `gio_hang`;
 TRUNCATE TABLE `lo_thuoc`;
 TRUNCATE TABLE `thuoc`;
-TRUNCATE TABLE `nha_san_xuat`;
+TRUNCATE TABLE `thuong_hieu`;
 TRUNCATE TABLE `nhom_thuoc`;
 TRUNCATE TABLE `dia_chi`;
 TRUNCATE TABLE `nguoi_dung`;
@@ -87,25 +87,25 @@ INSERT INTO `nhom_thuoc` (`id`, `ma_nhom`, `ten_nhom`, `mo_ta`, `dang_hien_thi`,
 (8, 'NT08', 'Nhãn khoa & Dung dịch sát khuẩn', 'Nước mắt nhân tạo, dung dịch nhỏ mắt, nước muối sinh lý', 1, 1);
 
 -- ----------------------------------------------------------------------------
--- 5. Nhà sản xuất / Thương hiệu (10 nhà sản xuất)
+-- 5. Thương hiệu / Nhà sản xuất (10 thương hiệu)
 -- ----------------------------------------------------------------------------
-INSERT INTO `nha_san_xuat` (`id`, `ma_nsx`, `ten_nsx`, `quoc_gia`, `dang_hoat_dong`) VALUES
-(1, 'NSX01', 'DHG Pharma', 'Việt Nam', 1),
-(2, 'NSX02', 'Traphaco', 'Việt Nam', 1),
-(3, 'NSX03', 'Sanofi', 'Pháp', 1),
-(4, 'NSX04', 'GSK', 'Anh', 1),
-(5, 'NSX05', 'Imexpharm', 'Việt Nam', 1),
-(6, 'NSX06', 'Pymepharco', 'Việt Nam', 1),
-(7, 'NSX07', 'Stella Pharm', 'Việt Nam', 1),
-(8, 'NSX08', 'Boston Pharma', 'Việt Nam', 1),
-(9, 'NSX09', 'Abbott', 'Hoa Kỳ', 1),
-(10, 'NSX10', 'Pfizer', 'Hoa Kỳ', 1);
+INSERT INTO `thuong_hieu` (`id`, `ma_thuong_hieu`, `ten_thuong_hieu`, `quoc_gia`, `dang_hoat_dong`) VALUES
+(1, 'THU01', 'DHG Pharma', 'Việt Nam', 1),
+(2, 'THU02', 'Traphaco', 'Việt Nam', 1),
+(3, 'THU03', 'Sanofi', 'Pháp', 1),
+(4, 'THU04', 'GSK', 'Anh', 1),
+(5, 'THU05', 'Imexpharm', 'Việt Nam', 1),
+(6, 'THU06', 'Pymepharco', 'Việt Nam', 1),
+(7, 'THU07', 'Stella Pharm', 'Việt Nam', 1),
+(8, 'THU08', 'Boston Pharma', 'Việt Nam', 1),
+(9, 'THU09', 'Abbott', 'Hoa Kỳ', 1),
+(10, 'THU10', 'Pfizer', 'Hoa Kỳ', 1);
 
 -- ----------------------------------------------------------------------------
 -- 6. 50 Thuốc mẫu (ID 1..50) phục vụ tìm kiếm không dấu, lọc, kê đơn, ẩn
 -- ----------------------------------------------------------------------------
 INSERT INTO `thuoc`
-(`id`, `ma_thuoc`, `ten_thuoc`, `ten_khong_dau`, `hoat_chat`, `hoat_chat_khong_dau`, `nhom_thuoc_id`, `nha_san_xuat_id`, `gia_ban`, `don_vi_tinh`, `hinh_anh_url`, `thanh_phan`, `cong_dung`, `lieu_dung`, `luu_y`, `la_thuoc_ke_don`, `da_an`, `ton_toi_thieu`, `nguoi_sua_id`) VALUES
+(`id`, `ma_thuoc`, `ten_thuoc`, `ten_khong_dau`, `hoat_chat`, `hoat_chat_khong_dau`, `nhom_thuoc_id`, `thuong_hieu_id`, `gia_ban`, `don_vi_tinh`, `hinh_anh_url`, `thanh_phan`, `cong_dung`, `lieu_dung`, `luu_y`, `la_thuoc_ke_don`, `da_an`, `ton_toi_thieu`, `nguoi_sua_id`) VALUES
 (1, 'TH001', 'Hapacol 650mg Hộp 100 viên', 'hapacol 650mg hop 100 vien', 'Paracetamol', 'paracetamol', 1, 1, 48000, 'Hộp', '/images/medicines/th001.jpg', 'Paracetamol 650mg', 'Giảm đau nhẹ đến vừa và hạ sốt nhanh', 'Người lớn uống 1 viên/lần mỗi 4-6 giờ, tối đa 4g/ngày', 'Không dùng chung với thuốc khác chứa Paracetamol', 0, 0, 20, 1),
 (2, 'TH002', 'Panadol Extra Đỏ Vỉ 12 viên', 'panadol extra do vi 12 vien', 'Paracetamol, Caffeine', 'paracetamol caffeine', 1, 4, 28000, 'Vỉ', '/images/medicines/th002.jpg', 'Paracetamol 500mg, Caffeine 65mg', 'Giảm đau đầu, đau răng, đau nhức cơ, hạ sốt', 'Uống 1-2 viên/lần mỗi 4-6 giờ khi cần', 'Hạn chế đồ uống chứa nhiều caffeine khi dùng thuốc', 0, 0, 25, 1),
 (3, 'TH003', 'Efferalgan 500mg Tuýp 16 viên sủi', 'efferalgan 500mg tuyp 16 vien sui', 'Paracetamol', 'paracetamol', 1, 3, 62000, 'Tuýp', '/images/medicines/th003.jpg', 'Paracetamol 500mg dạng viên sủi', 'Hạ sốt, giảm đau đầu, đau cơ khớp', 'Hòa tan 1 viên trong 200ml nước, uống cách nhau tối thiểu 4 giờ', 'Thận trọng ở người kiêng muối natri', 0, 0, 15, 1),
@@ -260,11 +260,11 @@ INSERT INTO `chi_tiet_gio` (`id`, `gio_hang_id`, `thuoc_id`, `so_luong`) VALUES
 -- ----------------------------------------------------------------------------
 INSERT INTO `ma_giam_gia`
 (`id`, `ma_code`, `ten_chuong_trinh`, `mo_ta`, `loai_giam`, `gia_tri`, `giam_toi_da`, `don_toi_thieu`, `ngay_bat_dau`, `ngay_ket_thuc`, `luot_toi_da`, `luot_da_dung`, `dang_hoat_dong`, `nguoi_tao_id`) VALUES
-(1, 'PHARMA10', 'Ưu đãi chăm sóc sức khỏe 10%', 'Giảm 10% tối đa 50.000đ cho đơn từ 100.000đ', 'PERCENT', 10.00, 50000.00, 100000.00, '2026-11-01 00:00:00', '2027-03-31 23:59:59', 100, 1, 1, 1),
-(2, 'GIAM30K', 'Giảm ngay 30.000đ đơn từ 200K', 'Áp dụng cho mọi đơn hàng đủ điều kiện', 'FIXED_AMOUNT', 30000.00, NULL, 200000.00, '2026-11-15 00:00:00', '2027-02-28 23:59:59', 50, 1, 1, 1),
-(3, 'VIP20', 'Tri ân khách hàng thân thiết', 'Giảm 20% tối đa 100.000đ cho đơn từ 300.000đ', 'PERCENT', 20.00, 100000.00, 300000.00, '2026-12-01 00:00:00', '2027-06-30 23:59:59', 30, 1, 1, 1),
-(4, 'HETHAN50', 'Khuyến mãi tháng 10 (Đã hết hạn)', 'Mã dùng kiểm thử báo lỗi mã đã hết hạn', 'FIXED_AMOUNT', 50000.00, NULL, 150000.00, '2026-10-01 00:00:00', '2026-10-31 23:59:59', 100, 0, 1, 1),
-(5, 'HETLUOT', 'Flash Sale 15% (Đã hết lượt)', 'Mã dùng kiểm thử báo lỗi mã đã hết lượt sử dụng', 'PERCENT', 15.00, 40000.00, 100000.00, '2026-11-01 00:00:00', '2027-01-31 23:59:59', 10, 10, 1, 1);
+(1, 'PHARMA10', 'Ưu đãi chăm sóc sức khỏe 10%', 'Giảm 10% tối đa 50.000đ cho đơn từ 100.000đ', 'PERCENT', 10, 50000, 100000, '2026-11-01 00:00:00', '2027-03-31 23:59:59', 100, 1, 1, 1),
+(2, 'GIAM30K', 'Giảm ngay 30.000đ đơn từ 200K', 'Áp dụng cho mọi đơn hàng đủ điều kiện', 'AMOUNT', 30000, NULL, 200000, '2026-11-15 00:00:00', '2027-02-28 23:59:59', 50, 1, 1, 1),
+(3, 'VIP20', 'Tri ân khách hàng thân thiết', 'Giảm 20% tối đa 100.000đ cho đơn từ 300.000đ', 'PERCENT', 20, 100000, 300000, '2026-12-01 00:00:00', '2027-06-30 23:59:59', 30, 1, 1, 1),
+(4, 'HETHAN50', 'Khuyến mãi tháng 10 (Đã hết hạn)', 'Mã dùng kiểm thử báo lỗi mã đã hết hạn', 'AMOUNT', 50000, NULL, 150000, '2026-10-01 00:00:00', '2026-10-31 23:59:59', 100, 0, 1, 1),
+(5, 'HETLUOT', 'Flash Sale 15% (Đã hết lượt)', 'Mã dùng kiểm thử báo lỗi mã đã hết lượt sử dụng', 'PERCENT', 15, 40000, 100000, '2026-11-01 00:00:00', '2027-01-31 23:59:59', 10, 10, 1, 1);
 
 -- ----------------------------------------------------------------------------
 -- 10. 12 Đơn hàng mẫu (đủ 6 trạng thái: PENDING, CONFIRMED, PROCESSING,

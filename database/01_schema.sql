@@ -2,8 +2,13 @@
 -- HỆ THỐNG WEBSITE BÁN THUỐC TRỰC TUYẾN PHARMACITY (NHÓM 11 - 20261IT6071004)
 -- Tệp: database/01_schema.sql
 -- Mô tả: Khởi tạo CSDL MySQL 8, tạo 20 bảng theo đúng thứ tự phụ thuộc,
---        khóa chính, khóa ngoại, chỉ mục tìm kiếm và các ràng buộc toàn vẹn.
--- Quy ước vai trò: Bảng vai_tro chỉ có đúng 2 giá trị: CUSTOMER, ADMIN.
+--        khóa chính (INT AUTO_INCREMENT tránh BigInt ở Prisma), khóa ngoại,
+--        chỉ mục tìm kiếm và các ràng buộc CHECK/UNIQUE.
+-- Quy ước đồng bộ Kế hoạch phân công nhóm:
+--   - Chỉ có đúng 2 vai trò: CUSTOMER và ADMIN (không có PHARMACIST).
+--   - Các cột trạng thái/loại dùng VARCHAR + CHECK để Prisma ánh xạ String
+--     và lấy giá trị từ common/constants.
+--   - Tiền tệ dùng DECIMAL(12,0).
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS `pharmacity`
@@ -29,7 +34,7 @@ DROP TABLE IF EXISTS `chi_tiet_gio`;
 DROP TABLE IF EXISTS `gio_hang`;
 DROP TABLE IF EXISTS `lo_thuoc`;
 DROP TABLE IF EXISTS `thuoc`;
-DROP TABLE IF EXISTS `nha_san_xuat`;
+DROP TABLE IF EXISTS `thuong_hieu`;
 DROP TABLE IF EXISTS `nhom_thuoc`;
 DROP TABLE IF EXISTS `dia_chi`;
 DROP TABLE IF EXISTS `nguoi_dung`;
@@ -41,12 +46,13 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ----------------------------------------------------------------------------
 CREATE TABLE `vai_tro` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `ma_vai_tro` ENUM('CUSTOMER', 'ADMIN') NOT NULL,
+  `ma_vai_tro` VARCHAR(20) NOT NULL,
   `ten_vai_tro` VARCHAR(100) NOT NULL,
   `mo_ta` VARCHAR(255) NULL,
   `ngay_tao` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_vai_tro_ma` (`ma_vai_tro`)
+  UNIQUE KEY `uq_vai_tro_ma` (`ma_vai_tro`),
+  CONSTRAINT `chk_vai_tro_ma` CHECK (`ma_vai_tro` IN ('CUSTOMER', 'ADMIN'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -61,7 +67,7 @@ CREATE TABLE `nguoi_dung` (
   `vai_tro_id` INT UNSIGNED NOT NULL,
   `so_lan_dang_nhap_sai` INT UNSIGNED NOT NULL DEFAULT 0,
   `khoa_den_luc` DATETIME NULL COMMENT 'Khóa tạm 15 phút khi đăng nhập sai 5 lần liên tiếp',
-  `trang_thai` ENUM('ACTIVE', 'LOCKED', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
+  `trang_thai` VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
   `lan_dang_nhap_cuoi` DATETIME NULL,
   `ngay_tao` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ngay_cap_nhat` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -73,7 +79,9 @@ CREATE TABLE `nguoi_dung` (
     FOREIGN KEY (`vai_tro_id`) REFERENCES `vai_tro` (`id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `chk_nguoi_dung_lien_he`
-    CHECK (`email` IS NOT NULL OR `so_dien_thoai` IS NOT NULL)
+    CHECK (`email` IS NOT NULL OR `so_dien_thoai` IS NOT NULL),
+  CONSTRAINT `chk_nguoi_dung_tt`
+    CHECK (`trang_thai` IN ('ACTIVE', 'LOCKED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -88,7 +96,7 @@ CREATE TABLE `dia_chi` (
   `phuong_xa` VARCHAR(100) NULL,
   `quan_huyen` VARCHAR(100) NULL,
   `tinh_thanh` VARCHAR(100) NOT NULL,
-  `khu_vuc` ENUM('NOI_THANH', 'NGOAI_THANH', 'TINH_KHAC') NOT NULL DEFAULT 'NOI_THANH'
+  `khu_vuc` VARCHAR(30) NOT NULL DEFAULT 'NOI_THANH'
     COMMENT 'Dùng để tính phí giao hàng theo khu vực',
   `mac_dinh` TINYINT(1) NOT NULL DEFAULT 0,
   `ngay_tao` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -97,7 +105,9 @@ CREATE TABLE `dia_chi` (
   KEY `idx_dia_chi_nguoi_dung` (`nguoi_dung_id`, `mac_dinh`),
   CONSTRAINT `fk_dia_chi_nguoi_dung`
     FOREIGN KEY (`nguoi_dung_id`) REFERENCES `nguoi_dung` (`id`)
-    ON DELETE CASCADE ON UPDATE CASCADE
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_dia_chi_khu_vuc`
+    CHECK (`khu_vuc` IN ('NOI_THANH', 'NGOAI_THANH', 'TINH_KHAC'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -121,19 +131,19 @@ CREATE TABLE `nhom_thuoc` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 5. Bảng nha_san_xuat (US02, US03, US04): Thương hiệu / nhà sản xuất
+-- 5. Bảng thuong_hieu (US02, US03, US04): Thương hiệu / nhà sản xuất
 -- ----------------------------------------------------------------------------
-CREATE TABLE `nha_san_xuat` (
+CREATE TABLE `thuong_hieu` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `ma_nsx` VARCHAR(50) NOT NULL,
-  `ten_nsx` VARCHAR(150) NOT NULL,
+  `ma_thuong_hieu` VARCHAR(50) NOT NULL,
+  `ten_thuong_hieu` VARCHAR(150) NOT NULL,
   `quoc_gia` VARCHAR(100) NULL,
   `dang_hoat_dong` TINYINT(1) NOT NULL DEFAULT 1,
   `ngay_tao` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ngay_cap_nhat` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_nsx_ma` (`ma_nsx`),
-  KEY `idx_nsx_ten` (`ten_nsx`)
+  UNIQUE KEY `uq_thuong_hieu_ma` (`ma_thuong_hieu`),
+  KEY `idx_thuong_hieu_ten` (`ten_thuong_hieu`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -147,8 +157,8 @@ CREATE TABLE `thuoc` (
   `hoat_chat` VARCHAR(255) NOT NULL,
   `hoat_chat_khong_dau` VARCHAR(255) NOT NULL COMMENT 'Hoạt chất chuẩn hóa không dấu phục vụ tìm kiếm US03',
   `nhom_thuoc_id` INT UNSIGNED NOT NULL,
-  `nha_san_xuat_id` INT UNSIGNED NOT NULL,
-  `gia_ban` DECIMAL(12,2) NOT NULL,
+  `thuong_hieu_id` INT UNSIGNED NOT NULL,
+  `gia_ban` DECIMAL(12,0) NOT NULL,
   `don_vi_tinh` VARCHAR(50) NOT NULL,
   `hinh_anh_url` VARCHAR(500) NULL,
   `thanh_phan` TEXT NOT NULL,
@@ -166,13 +176,13 @@ CREATE TABLE `thuoc` (
   KEY `idx_thuoc_ten_kd` (`ten_khong_dau`),
   KEY `idx_thuoc_hc_kd` (`hoat_chat_khong_dau`),
   KEY `idx_thuoc_nhom_gia` (`nhom_thuoc_id`, `da_an`, `gia_ban`),
-  KEY `idx_thuoc_nsx` (`nha_san_xuat_id`),
+  KEY `idx_thuoc_thuong_hieu` (`thuong_hieu_id`),
   FULLTEXT KEY `ft_thuoc_tim_kiem` (`ten_thuoc`, `ten_khong_dau`, `hoat_chat`, `hoat_chat_khong_dau`),
   CONSTRAINT `fk_thuoc_nhom`
     FOREIGN KEY (`nhom_thuoc_id`) REFERENCES `nhom_thuoc` (`id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT `fk_thuoc_nsx`
-    FOREIGN KEY (`nha_san_xuat_id`) REFERENCES `nha_san_xuat` (`id`)
+  CONSTRAINT `fk_thuoc_thuong_hieu`
+    FOREIGN KEY (`thuong_hieu_id`) REFERENCES `thuong_hieu` (`id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_thuoc_nguoi_sua`
     FOREIGN KEY (`nguoi_sua_id`) REFERENCES `nguoi_dung` (`id`)
@@ -190,7 +200,7 @@ CREATE TABLE `lo_thuoc` (
   `han_dung` DATE NOT NULL,
   `so_luong_nhap` INT UNSIGNED NOT NULL,
   `so_luong_ton` INT UNSIGNED NOT NULL,
-  `gia_nhap` DECIMAL(12,2) NULL,
+  `gia_nhap` DECIMAL(12,0) NULL,
   `ngay_nhap` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `nguoi_nhap_id` INT UNSIGNED NULL,
   `ghi_chu` VARCHAR(255) NULL,
@@ -253,10 +263,10 @@ CREATE TABLE `ma_giam_gia` (
   `ma_code` VARCHAR(50) NOT NULL,
   `ten_chuong_trinh` VARCHAR(200) NOT NULL,
   `mo_ta` TEXT NULL,
-  `loai_giam` ENUM('PERCENT', 'FIXED_AMOUNT') NOT NULL,
-  `gia_tri` DECIMAL(12,2) NOT NULL,
-  `giam_toi_da` DECIMAL(12,2) NULL,
-  `don_toi_thieu` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `loai_giam` VARCHAR(20) NOT NULL,
+  `gia_tri` DECIMAL(12,0) NOT NULL,
+  `giam_toi_da` DECIMAL(12,0) NULL,
+  `don_toi_thieu` DECIMAL(12,0) NOT NULL DEFAULT 0,
   `ngay_bat_dau` DATETIME NOT NULL,
   `ngay_ket_thuc` DATETIME NOT NULL,
   `luot_toi_da` INT UNSIGNED NOT NULL,
@@ -271,6 +281,7 @@ CREATE TABLE `ma_giam_gia` (
   CONSTRAINT `fk_mgg_nguoi_tao`
     FOREIGN KEY (`nguoi_tao_id`) REFERENCES `nguoi_dung` (`id`)
     ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_mgg_loai_giam` CHECK (`loai_giam` IN ('PERCENT', 'AMOUNT')),
   CONSTRAINT `chk_mgg_gia_tri` CHECK (`gia_tri` > 0),
   CONSTRAINT `chk_mgg_don_toi_thieu` CHECK (`don_toi_thieu` >= 0),
   CONSTRAINT `chk_mgg_thoi_gian` CHECK (`ngay_ket_thuc` > `ngay_bat_dau`),
@@ -288,15 +299,14 @@ CREATE TABLE `don_hang` (
   `ten_nguoi_nhan` VARCHAR(150) NOT NULL COMMENT 'Lưu snapshot thông tin nhận tại thời điểm đặt',
   `sdt_nguoi_nhan` VARCHAR(20) NOT NULL,
   `dia_chi_giao` VARCHAR(500) NOT NULL,
-  `hinh_thuc_nhan` ENUM('DELIVERY', 'PICKUP') NOT NULL DEFAULT 'DELIVERY',
-  `phi_giao` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `hinh_thuc_nhan` VARCHAR(20) NOT NULL DEFAULT 'DELIVERY',
+  `phi_giao` DECIMAL(12,0) NOT NULL DEFAULT 0,
   `ma_giam_gia_id` INT UNSIGNED NULL,
-  `tien_hang` DECIMAL(12,2) NOT NULL,
-  `tien_giam` DECIMAL(12,2) NOT NULL DEFAULT 0,
-  `tong_tien` DECIMAL(12,2) NOT NULL,
-  `trang_thai` ENUM('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'COMPLETED', 'CANCELLED')
-    NOT NULL DEFAULT 'PENDING',
-  `trang_thai_thanh_toan` ENUM('UNPAID', 'PAID', 'FAILED') NOT NULL DEFAULT 'UNPAID',
+  `tien_hang` DECIMAL(12,0) NOT NULL,
+  `tien_giam` DECIMAL(12,0) NOT NULL DEFAULT 0,
+  `tong_tien` DECIMAL(12,0) NOT NULL,
+  `trang_thai` VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+  `trang_thai_thanh_toan` VARCHAR(20) NOT NULL DEFAULT 'UNPAID',
   `can_don_thuoc` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = Đơn có ít nhất 1 thuốc kê đơn',
   `ly_do_huy` VARCHAR(500) NULL,
   `ghi_chu` VARCHAR(500) NULL,
@@ -316,6 +326,11 @@ CREATE TABLE `don_hang` (
   CONSTRAINT `fk_don_hang_mgg`
     FOREIGN KEY (`ma_giam_gia_id`) REFERENCES `ma_giam_gia` (`id`)
     ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_don_hang_ht_nhan` CHECK (`hinh_thuc_nhan` IN ('DELIVERY', 'PICKUP')),
+  CONSTRAINT `chk_don_hang_tt`
+    CHECK (`trang_thai` IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'COMPLETED', 'CANCELLED')),
+  CONSTRAINT `chk_don_hang_tttt`
+    CHECK (`trang_thai_thanh_toan` IN ('UNPAID', 'PAID', 'FAILED')),
   CONSTRAINT `chk_don_hang_tien`
     CHECK (`phi_giao` >= 0 AND `tien_hang` >= 0 AND `tien_giam` >= 0 AND `tong_tien` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -329,8 +344,8 @@ CREATE TABLE `chi_tiet_don` (
   `thuoc_id` INT UNSIGNED NOT NULL,
   `ten_thuoc_luc_mua` VARCHAR(255) NOT NULL,
   `so_luong` INT UNSIGNED NOT NULL,
-  `don_gia` DECIMAL(12,2) NOT NULL,
-  `thanh_tien` DECIMAL(12,2) NOT NULL,
+  `don_gia` DECIMAL(12,0) NOT NULL,
+  `thanh_tien` DECIMAL(12,0) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_chi_tiet_don_thuoc` (`don_hang_id`, `thuoc_id`),
   KEY `idx_chi_tiet_don_thuoc` (`thuoc_id`),
@@ -373,7 +388,7 @@ CREATE TABLE `xuat_kho` (
 CREATE TABLE `lich_su_trang_thai` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `don_hang_id` INT UNSIGNED NOT NULL,
-  `trang_thai` ENUM('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'COMPLETED', 'CANCELLED') NOT NULL,
+  `trang_thai` VARCHAR(30) NOT NULL,
   `ghi_chu` VARCHAR(500) NULL,
   `nguoi_thuc_hien_id` INT UNSIGNED NULL,
   `thoi_gian` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -384,7 +399,9 @@ CREATE TABLE `lich_su_trang_thai` (
     ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_lstt_nguoi_thuc_hien`
     FOREIGN KEY (`nguoi_thuc_hien_id`) REFERENCES `nguoi_dung` (`id`)
-    ON DELETE SET NULL ON UPDATE CASCADE
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_lstt_tt`
+    CHECK (`trang_thai` IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'COMPLETED', 'CANCELLED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -394,9 +411,9 @@ CREATE TABLE `lich_su_trang_thai` (
 CREATE TABLE `thanh_toan` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `don_hang_id` INT UNSIGNED NOT NULL,
-  `phuong_thuc` ENUM('COD', 'BANK_TRANSFER', 'E_WALLET') NOT NULL,
-  `so_tien` DECIMAL(12,2) NOT NULL,
-  `trang_thai` ENUM('UNPAID', 'PAID', 'FAILED') NOT NULL DEFAULT 'UNPAID',
+  `phuong_thuc` VARCHAR(30) NOT NULL,
+  `so_tien` DECIMAL(12,0) NOT NULL,
+  `trang_thai` VARCHAR(20) NOT NULL DEFAULT 'UNPAID',
   `ma_giao_dich` VARCHAR(100) NULL,
   `phan_hoi_cong_tt` VARCHAR(255) NULL,
   `ngay_tao` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -407,6 +424,8 @@ CREATE TABLE `thanh_toan` (
   CONSTRAINT `fk_thanh_toan_don_hang`
     FOREIGN KEY (`don_hang_id`) REFERENCES `don_hang` (`id`)
     ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_thanh_toan_pt` CHECK (`phuong_thuc` IN ('COD', 'BANK_TRANSFER', 'E_WALLET')),
+  CONSTRAINT `chk_thanh_toan_tt` CHECK (`trang_thai` IN ('UNPAID', 'PAID', 'FAILED')),
   CONSTRAINT `chk_thanh_toan_tien` CHECK (`so_tien` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -416,11 +435,11 @@ CREATE TABLE `thanh_toan` (
 CREATE TABLE `don_thuoc` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `don_hang_id` INT UNSIGNED NOT NULL,
-  `duong_dan_anh` VARCHAR(500) NOT NULL COMMENT 'Đường dẫn nội bộ storage/prescriptions/..., chỉ ADMIN truy cập',
+  `duong_dan_anh` VARCHAR(500) NOT NULL COMMENT 'Đường dẫn nội bộ storage/prescriptions/..., chỉ ADMIN và chủ đơn truy cập qua API',
   `ten_tep_goc` VARCHAR(255) NOT NULL,
-  `dinh_dang` ENUM('jpg', 'jpeg', 'png') NOT NULL,
+  `dinh_dang` VARCHAR(10) NOT NULL,
   `kich_thuoc_byte` INT UNSIGNED NOT NULL COMMENT 'Tối đa 5 MB = 5242880 byte',
-  `trang_thai` ENUM('PENDING_REVIEW', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING_REVIEW',
+  `trang_thai` VARCHAR(30) NOT NULL DEFAULT 'PENDING_REVIEW',
   `nguoi_duyet_id` INT UNSIGNED NULL,
   `ly_do_tu_choi` VARCHAR(500) NULL,
   `ngay_gui` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -434,6 +453,8 @@ CREATE TABLE `don_thuoc` (
   CONSTRAINT `fk_don_thuoc_nguoi_duyet`
     FOREIGN KEY (`nguoi_duyet_id`) REFERENCES `nguoi_dung` (`id`)
     ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_don_thuoc_ext` CHECK (`dinh_dang` IN ('jpg', 'jpeg', 'png')),
+  CONSTRAINT `chk_don_thuoc_tt` CHECK (`trang_thai` IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')),
   CONSTRAINT `chk_don_thuoc_size` CHECK (`kich_thuoc_byte` > 0 AND `kich_thuoc_byte` <= 5242880)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -445,7 +466,7 @@ CREATE TABLE `cau_hoi` (
   `nguoi_dung_id` INT UNSIGNED NOT NULL,
   `thuoc_id` INT UNSIGNED NULL,
   `noi_dung` TEXT NOT NULL,
-  `trang_thai` ENUM('WAITING', 'ANSWERED') NOT NULL DEFAULT 'WAITING',
+  `trang_thai` VARCHAR(20) NOT NULL DEFAULT 'WAITING',
   `ngay_gui` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_cau_hoi_nguoi_dung` (`nguoi_dung_id`, `ngay_gui`),
@@ -455,7 +476,8 @@ CREATE TABLE `cau_hoi` (
     ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_cau_hoi_thuoc`
     FOREIGN KEY (`thuoc_id`) REFERENCES `thuoc` (`id`)
-    ON DELETE SET NULL ON UPDATE CASCADE
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_cau_hoi_tt` CHECK (`trang_thai` IN ('WAITING', 'ANSWERED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -481,7 +503,7 @@ CREATE TABLE `tra_loi` (
 -- 19. Bảng nhat_ky (US17): Nhật ký thao tác quan trọng (chỉ ghi thêm)
 -- ----------------------------------------------------------------------------
 CREATE TABLE `nhat_ky` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nguoi_dung_id` INT UNSIGNED NULL,
   `hanh_dong` VARCHAR(100) NOT NULL,
   `doi_tuong` VARCHAR(100) NOT NULL,
@@ -503,7 +525,7 @@ CREATE TABLE `nhat_ky` (
 -- 20. Bảng thong_bao (US06, US08, US09, US10, US13): Thông báo trong hệ thống
 -- ----------------------------------------------------------------------------
 CREATE TABLE `thong_bao` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nguoi_dung_id` INT UNSIGNED NOT NULL,
   `tieu_de` VARCHAR(200) NOT NULL,
   `noi_dung` VARCHAR(500) NOT NULL,
