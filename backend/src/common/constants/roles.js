@@ -1,3 +1,2 @@
-﻿// Chỉ có hai role. Không có PHARMACIST.
-const ROLES = { CUSTOMER: "CUSTOMER", ADMIN: "ADMIN" };
-module.exports = { ROLES };
+// Hệ thống chỉ có hai role. Không có PHARMACIST.
+export const ROLES = Object.freeze({ CUSTOMER: 'CUSTOMER', ADMIN: 'ADMIN' });

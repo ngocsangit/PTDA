@@ -1,0 +1,17 @@
+import js from '@eslint/js';
+import globals from 'globals';
+
+// ESLint 9+ dùng "flat config" (eslint.config.js); file .eslintrc.json cũ không còn được đọc.
+export default [
+  { ignores: ['node_modules/**', 'uploads/**', 'storage/**', 'coverage/**'] },
+  js.configs.recommended,
+  {
+    files: ['**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      eqeqeq: ['error', 'always'],
+      'prefer-const': 'error',
+    },
+  },
+];

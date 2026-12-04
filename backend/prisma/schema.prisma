@@ -1,4 +1,3 @@
-﻿// ============================================================================
 // HỆ THỐNG WEBSITE BÁN THUỐC TRỰC TUYẾN PHARMACITY (NHÓM 11 - 20261IT6071004)
 // Tệp: backend/prisma/schema.prisma
 // Mô tả: Ánh xạ toàn bộ 20 bảng MySQL (database/01_schema.sql) sang Prisma ORM.
