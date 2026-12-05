@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Boxes, Eye, EyeOff, ImagePlus, Pencil, Plus, Search, Upload, X } from 'lucide-react';
 import { categoryApi } from '../../api/categoryApi';
 import { inventoryApi } from '../../api/inventoryApi';
 import { medicineApi } from '../../api/medicineApi';
+import { BatchNumberInput } from '../../components/BatchNumberInput';
 import { Button } from '../../components/Button';
+import { CodeSuggestInput } from '../../components/CodeSuggestInput';
 import { Input, Select, Textarea } from '../../components/Input';
 import { Loading, StatusBadge } from '../../components/Loading';
 import { MedicineImage } from '../../components/MedicineImage';
@@ -11,6 +13,10 @@ import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
 import { useToast } from '../../components/Toast';
 import { BATCH_STATUS_META, formatCurrency, formatDate } from '../../utils/format';
+import {
+  buildMedicineCodeSuggestions,
+  findDuplicateMedicine,
+} from '../../utils/medicineCodeSuggestions';
 
 function getDefaultExpiryDate() {
   const d = new Date();
@@ -53,6 +59,7 @@ const EMPTY_MEDICINE = {
 export default function MedicineManagePage() {
   const toast = useToast();
   const [items, setItems] = useState([]);
+  const [allMedicines, setAllMedicines] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
@@ -103,7 +110,22 @@ export default function MedicineManagePage() {
     }
     const url = URL.createObjectURL(formImageFile);
     setFormImagePreview(url);
-    return () => URL.revokeObjectURL(url);
+    const duplicateMedicine = useMemo(
+    () => findDuplicateMedicine(form.code, allMedicines, modal.editingId),
+    [form.code, allMedicines, modal.editingId],
+  );
+
+  const codeSuggestionMeta = useMemo(
+    () =>
+      buildMedicineCodeSuggestions({
+        existingMedicines: allMedicines,
+        excludeId: modal.editingId,
+        currentInput: form.code,
+      }),
+    [allMedicines, modal.editingId, form.code],
+  );
+
+  return () => URL.revokeObjectURL(url);
   }, [formImageFile]);
 
   useEffect(() => {
@@ -113,17 +135,50 @@ export default function MedicineManagePage() {
     }
     const url = URL.createObjectURL(imageFile);
     setImageModalPreview(url);
-    return () => URL.revokeObjectURL(url);
+    const duplicateMedicine = useMemo(
+    () => findDuplicateMedicine(form.code, allMedicines, modal.editingId),
+    [form.code, allMedicines, modal.editingId],
+  );
+
+  const codeSuggestionMeta = useMemo(
+    () =>
+      buildMedicineCodeSuggestions({
+        existingMedicines: allMedicines,
+        excludeId: modal.editingId,
+        currentInput: form.code,
+      }),
+    [allMedicines, modal.editingId, form.code],
+  );
+
+  return () => URL.revokeObjectURL(url);
   }, [imageFile]);
 
+  const loadAllMedicineCatalog = useCallback(async () => {
+    try {
+      const collected = [];
+      let curPage = 1;
+      let totalPages = 1;
+      do {
+        const res = await medicineApi.listAdmin({ page: curPage, limit: 100 });
+        const pageItems = res?.items || [];
+        collected.push(...pageItems.map((m) => ({ id: m.id, code: m.code, name: m.name })));
+        totalPages = res?.pagination?.totalPages || 1;
+        curPage += 1;
+      } while (curPage <= totalPages && curPage <= 20);
+      setAllMedicines(collected);
+    } catch {
+      // Giữ danh sách cache hiện có nếu tạm thời lỗi
+    }
+  }, []);
+
   useEffect(() => {
-    Promise.all([categoryApi.listAdmin(), medicineApi.listBrands()])
+    Promise.all([categoryApi.listAdmin(), medicineApi.listBrands(), loadAllMedicineCatalog()])
       .then(([cats, brs]) => {
         setCategories(Array.isArray(cats) ? cats : []);
         setBrands(Array.isArray(brs) ? brs : []);
       })
       .catch(() => {});
-  }, []);
+  }, [loadAllMedicineCatalog]);
 
   const loadMedicines = useCallback(async () => {
     setLoading(true);
@@ -221,7 +276,7 @@ export default function MedicineManagePage() {
   const openStockModal = async (med) => {
     setStockModal({ open: true, medicine: med });
     setNewBatchForm({
-      batchNumber: `LOT-${med.code}-${String(Date.now()).slice(-4)}`,
+      batchNumber: '',
       expiryDate: getDefaultExpiryDate(),
       quantity: '',
       importPrice: '',
@@ -268,7 +323,7 @@ export default function MedicineManagePage() {
       });
       toast.success('Đã nhập lô mới cho thuốc');
       setNewBatchForm({
-        batchNumber: `LOT-${stockModal.medicine.code}-${String(Date.now()).slice(-4)}`,
+        batchNumber: '',
         expiryDate: getDefaultExpiryDate(),
         quantity: '',
         importPrice: '',
@@ -297,6 +352,17 @@ export default function MedicineManagePage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const normalizedCode = form.code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{2,50}$/.test(normalizedCode)) {
+      toast.error('Mã thuốc phải gồm 2–50 ký tự chữ không dấu, số, gạch ngang hoặc gạch dưới');
+      return;
+    }
+    const dupMed = findDuplicateMedicine(normalizedCode, allMedicines, modal.editingId);
+    if (dupMed) {
+      toast.error(`Mã thuốc ${dupMed.code} đã tồn tại (${dupMed.name}). Hãy chọn mã khác.`);
+      return;
+    }
+
     const wantsInitialBatch = !modal.editingId && initialStock.quantity !== '';
     let initialBatchPayload = null;
     if (wantsInitialBatch) {
@@ -382,7 +448,7 @@ export default function MedicineManagePage() {
       toast.success(modal.editingId ? 'Đã cập nhật thông tin thuốc' : 'Đã thêm thuốc mới');
       setFormImageFile(null);
       setModal({ open: false, editingId: null, currentStock: 0 });
-      await loadMedicines();
+      await Promise.all([loadMedicines(), loadAllMedicineCatalog()]);
     } catch (err) {
       toast.error(err.message || 'Không lưu được thông tin thuốc');
     } finally {
@@ -416,6 +482,21 @@ export default function MedicineManagePage() {
       setUploadingImage(false);
     }
   };
+
+  const duplicateMedicine = useMemo(
+    () => findDuplicateMedicine(form.code, allMedicines, modal.editingId),
+    [form.code, allMedicines, modal.editingId],
+  );
+
+  const codeSuggestionMeta = useMemo(
+    () =>
+      buildMedicineCodeSuggestions({
+        existingMedicines: allMedicines,
+        excludeId: modal.editingId,
+        currentInput: form.code,
+      }),
+    [allMedicines, modal.editingId, form.code],
+  );
 
   return (
     <div className="space-y-5">
@@ -631,18 +712,33 @@ export default function MedicineManagePage() {
         size="lg"
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input
-              label="Mã thuốc"
-              required
-              value={form.code}
-              onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
-              placeholder="TH051"
-            />
+          <div className="grid items-start gap-3 sm:grid-cols-12">
+            <div className="sm:col-span-5">
+              <CodeSuggestInput
+                id="medicine-code-input"
+                label="Mã thuốc"
+                required
+                value={form.code}
+                onChange={(val) => setForm((f) => ({ ...f, code: val }))}
+                maxLength={50}
+                placeholder={codeSuggestionMeta.suggestions[0]?.value || 'TH051'}
+                suggestions={codeSuggestionMeta.suggestions}
+                duplicateMessage={
+                  duplicateMedicine
+                    ? `Mã thuốc ${duplicateMedicine.code} đã có (${duplicateMedicine.name}). Hãy dùng mã khác.`
+                    : ''
+                }
+                helperText={
+                  codeSuggestionMeta.highestThCode
+                    ? `Mã cao nhất hiện tại: ${codeSuggestionMeta.highestThCode}`
+                    : ''
+                }
+              />
+            </div>
             <Input
               label="Tên thuốc"
               required
-              className="sm:col-span-2"
+              className="sm:col-span-7"
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
@@ -825,7 +921,7 @@ export default function MedicineManagePage() {
                     Để trống nếu muốn nhập lô sau tại trang Kho & Lô FEFO.
                   </p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Input
                     label="Số lượng nhập"
                     type="number"
@@ -834,11 +930,13 @@ export default function MedicineManagePage() {
                     onChange={(e) => setInitialStock((s) => ({ ...s, quantity: e.target.value }))}
                     placeholder="VD: 100"
                   />
-                  <Input
+                  <BatchNumberInput
+                    id="initial-medicine-batch-number"
                     label="Số lô"
                     value={initialStock.batchNumber}
-                    onChange={(e) => setInitialStock((s) => ({ ...s, batchNumber: e.target.value }))}
-                    placeholder={`LOT-${form.code || 'NEW'}-01`}
+                    onChange={(val) => setInitialStock((s) => ({ ...s, batchNumber: val }))}
+                    medicineCode={form.code}
+                    expiryDate={initialStock.expiryDate}
                   />
                   <Input
                     label="Hạn sử dụng"
@@ -969,7 +1067,22 @@ export default function MedicineManagePage() {
                     <tbody className="divide-y divide-slate-900/6">
                       {medicineBatches.map((b) => {
                         const meta = BATCH_STATUS_META[b.expiryStatus] || BATCH_STATUS_META.VALID;
-                        return (
+                        const duplicateMedicine = useMemo(
+    () => findDuplicateMedicine(form.code, allMedicines, modal.editingId),
+    [form.code, allMedicines, modal.editingId],
+  );
+
+  const codeSuggestionMeta = useMemo(
+    () =>
+      buildMedicineCodeSuggestions({
+        existingMedicines: allMedicines,
+        excludeId: modal.editingId,
+        currentInput: form.code,
+      }),
+    [allMedicines, modal.editingId, form.code],
+  );
+
+  return (
                           <tr key={b.id}>
                             <td className="font-mono-code px-3.5 py-2.5 font-medium text-[#0f172a]">
                               {b.batchNumber}
@@ -1019,15 +1132,21 @@ export default function MedicineManagePage() {
               className="space-y-3 rounded-xl border border-slate-900/10 bg-[#f8fafc] p-4"
             >
               <h3 className="text-[14px] font-semibold text-[#0f172a]">Nhập thêm lô mới</h3>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Input
-                  label="Số lô"
-                  required
-                  value={newBatchForm.batchNumber}
-                  onChange={(e) =>
-                    setNewBatchForm((f) => ({ ...f, batchNumber: e.target.value }))
-                  }
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <BatchNumberInput
+                    id="stock-modal-batch-number"
+                    label="Số lô"
+                    required
+                    value={newBatchForm.batchNumber}
+                    onChange={(val) =>
+                      setNewBatchForm((f) => ({ ...f, batchNumber: val }))
+                    }
+                    medicineCode={stockModal.medicine?.code}
+                    expiryDate={newBatchForm.expiryDate}
+                    existingBatches={medicineBatches}
+                  />
+                </div>
                 <Input
                   label="Hạn sử dụng"
                   type="date"

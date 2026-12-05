@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Plus, Search } from 'lucide-react';
 import { inventoryApi } from '../../api/inventoryApi';
 import { medicineApi } from '../../api/medicineApi';
+import { BatchNumberInput } from '../../components/BatchNumberInput';
 import { Button } from '../../components/Button';
 import { Input, Select, Textarea } from '../../components/Input';
 import { Loading, StatusBadge } from '../../components/Loading';
@@ -37,6 +38,7 @@ export default function InventoryPage() {
   const [medicines, setMedicines] = useState([]);
   const [importOpen, setImportOpen] = useState(false);
   const [batchForm, setBatchForm] = useState(EMPTY_BATCH);
+  const [selectedMedBatches, setSelectedMedBatches] = useState([]);
   const [savingBatch, setSavingBatch] = useState(false);
 
   const [editingBatchId, setEditingBatchId] = useState(null);
@@ -87,6 +89,25 @@ export default function InventoryPage() {
   useEffect(() => {
     loadAlerts();
   }, [loadAlerts]);
+
+  useEffect(() => {
+    if (!importOpen || !batchForm.medicineId) {
+      setSelectedMedBatches([]);
+      return undefined;
+    }
+    let active = true;
+    inventoryApi
+      .listBatches({ medicineId: Number(batchForm.medicineId), limit: 50 })
+      .then((res) => {
+        if (active) setSelectedMedBatches(res?.items || []);
+      })
+      .catch(() => {
+        if (active) setSelectedMedBatches([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [importOpen, batchForm.medicineId]);
 
   const handleCreateBatch = async (e) => {
     e.preventDefault();
@@ -143,9 +164,12 @@ export default function InventoryPage() {
         </div>
         <Button
           onClick={() => {
+            const nextYear = new Date();
+            nextYear.setFullYear(nextYear.getFullYear() + 1);
             setBatchForm({
               ...EMPTY_BATCH,
               medicineId: medicines[0]?.id ? String(medicines[0].id) : '',
+              expiryDate: nextYear.toISOString().slice(0, 10),
             });
             setImportOpen(true);
           }}
@@ -415,14 +439,20 @@ export default function InventoryPage() {
             ))}
           </Select>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input
-              label="Số lô"
-              required
-              value={batchForm.batchNumber}
-              onChange={(e) => setBatchForm((f) => ({ ...f, batchNumber: e.target.value }))}
-              placeholder="LOT2027-001"
-            />
+          <BatchNumberInput
+            id="inventory-batch-number"
+            label="Số lô"
+            required
+            value={batchForm.batchNumber}
+            onChange={(val) => setBatchForm((f) => ({ ...f, batchNumber: val }))}
+            medicineCode={
+              medicines.find((m) => String(m.id) === String(batchForm.medicineId))?.code
+            }
+            expiryDate={batchForm.expiryDate}
+            existingBatches={selectedMedBatches}
+          />
+
+          <div className="grid gap-3 sm:grid-cols-3">
             <Input
               label="Hạn sử dụng"
               type="date"
@@ -430,9 +460,6 @@ export default function InventoryPage() {
               value={batchForm.expiryDate}
               onChange={(e) => setBatchForm((f) => ({ ...f, expiryDate: e.target.value }))}
             />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label="Số lượng nhập"
               type="number"
