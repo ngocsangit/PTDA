@@ -7,6 +7,11 @@ import consultationRoutes from './modules/consultation/consultation.routes.js';
 import inventoryRoutes from './modules/inventory/inventory.routes.js';
 import medicineRoutes from './modules/medicine/medicine.routes.js';
 import promotionRoutes from './modules/promotion/promotion.routes.js';
+import cartRoutes from './modules/cart/cart.routes.js';
+import orderRoutes from './modules/order/order.routes.js';
+import paymentRoutes from './modules/payment/payment.routes.js';
+import prescriptionRoutes from './modules/prescription/prescription.routes.js';
+import reportRoutes from './modules/report/report.routes.js';
 import { sendOk } from './common/utils/apiResponse.js';
 
 const router = Router();
@@ -24,6 +29,11 @@ router.use(promotionRoutes);
 router.use(consultationRoutes);
 router.use(auditRoutes);
 
-// ----- BE2: thêm routes của cart, order, prescription, payment, report ở đây -----
+// ----- BE2: giỏ hàng, đơn hàng, thanh toán, đơn thuốc, báo cáo -----
+router.use(cartRoutes);
+router.use(orderRoutes);
+router.use(paymentRoutes);
+router.use(prescriptionRoutes);
+router.use(reportRoutes);
 
 export default router;

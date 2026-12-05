@@ -49,5 +49,5 @@ export const swaggerSpec = swaggerJSDoc({
       },
     },
   },
-  apis: [path.join(srcDir, 'modules', '**', '*.routes.js')],
+  apis: ['./src/modules/**/*.routes.js'],
 });
