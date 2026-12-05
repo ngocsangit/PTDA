@@ -58,6 +58,19 @@ export const promotionService = {
     const where = buildStatusWhere(status, now);
     if (keyword) where.OR = [{ code: { contains: keyword } }, { campaignName: { contains: keyword } }];
 
+    // ACTIVE và USED_UP phụ thuộc vào so sánh usedCount >= maxUses nên lọc chính xác theo trạng thái tính toán.
+    if (status === PROMOTION_STATUS.ACTIVE || status === PROMOTION_STATUS.USED_UP) {
+      const [allCandidateRows] = await promotionRepository.findManyWithCount({
+        where,
+        skip: 0,
+        take: 1000,
+      });
+      const filtered = allCandidateRows
+        .map((p) => toPromotionResponse(p, now))
+        .filter((p) => p.status === status);
+      return paginated(filtered.slice(page.skip, page.skip + page.take), page, filtered.length);
+    }
+
     const [rows, total] = await promotionRepository.findManyWithCount({ where, skip: page.skip, take: page.take });
     return paginated(
       rows.map((p) => toPromotionResponse(p, now)),

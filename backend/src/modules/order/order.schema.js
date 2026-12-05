@@ -22,6 +22,7 @@ export const createOrderSchema = {
         .enum(Object.values(DELIVERY_METHOD), { message: 'Hình thức nhận chỉ chấp nhận DELIVERY hoặc PICKUP' })
         .default(DELIVERY_METHOD.DELIVERY),
       addressId: optionalPositiveInt('addressId'),
+      pharmacyId: optionalPositiveInt('pharmacyId'),
       recipientName: z.preprocess(emptyToUndefined, z.string().trim().min(2).max(150).optional()),
       recipientPhone: z.preprocess(emptyToUndefined, phoneField.optional()),
       pickupLocation: z.preprocess(emptyToUndefined, z.string().trim().min(3).max(300).optional()),

@@ -56,6 +56,22 @@ function toOrderPaymentSummary(payment) {
   };
 }
 
+function toOrderPharmacySummary(pharmacy) {
+  if (!pharmacy) return null;
+  return {
+    id: pharmacy.id,
+    pharmacyId: pharmacy.id,
+    pharmacyName: pharmacy.pharmacyName,
+    address: pharmacy.address,
+    province: pharmacy.province,
+    district: pharmacy.district,
+    phone: pharmacy.phone,
+    ...(pharmacy.latitude !== undefined ? { latitude: toNumber(pharmacy.latitude) } : {}),
+    ...(pharmacy.longitude !== undefined ? { longitude: toNumber(pharmacy.longitude) } : {}),
+    openingHours: pharmacy.openingHours,
+  };
+}
+
 /** Dòng tóm tắt trong danh sách đơn hàng (OrderHistoryPage, OrderManagePage). */
 export function toOrderSummary(order) {
   return {
@@ -64,6 +80,8 @@ export function toOrderSummary(order) {
     status: order.status,
     paymentStatus: order.paymentStatus,
     deliveryMethod: order.deliveryMethod,
+    pharmacyId: order.pharmacyId ?? null,
+    pharmacy: toOrderPharmacySummary(order.pharmacy),
     requiresPrescription: order.requiresPrescription,
     recipientName: order.recipientName,
     recipientPhone: order.recipientPhone,
@@ -92,6 +110,8 @@ export function toOrderDetail(order) {
     recipientPhone: order.recipientPhone,
     shippingAddress: order.shippingAddress,
     addressId: order.addressId,
+    pharmacyId: order.pharmacyId ?? null,
+    pharmacy: toOrderPharmacySummary(order.pharmacy),
     subtotalAmount: toNumber(order.subtotalAmount),
     shippingFee: toNumber(order.shippingFee),
     discountAmount: toNumber(order.discountAmount),

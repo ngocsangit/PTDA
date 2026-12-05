@@ -12,6 +12,7 @@ import { cartService } from '../cart/cart.service.js';
 import { addressService } from '../account/address.service.js';
 import { auditService } from '../audit/audit.service.js';
 import { inventoryService } from '../inventory/inventory.service.js';
+import { pharmacyService } from '../pharmacy/pharmacy.service.js';
 import { promotionService } from '../promotion/promotion.service.js';
 import { withTransaction } from '../../config/db.js';
 import { AppError } from '../../common/utils/AppError.js';
@@ -53,6 +54,7 @@ async function resolveShippingInfo(user, data) {
     const address = await addressService.getOwnedAddress(user.accountId, data.addressId);
     return {
       addressId: address.id,
+      pharmacyId: null,
       recipientName: address.recipientName,
       recipientPhone: address.phone,
       shippingAddress: formatFullAddress(address),
@@ -72,11 +74,19 @@ async function resolveShippingInfo(user, data) {
     );
   }
 
+  let selectedPharmacy = null;
+  if (data.pharmacyId) {
+    selectedPharmacy = await pharmacyService.getActivePharmacyOrFail(data.pharmacyId);
+  }
+
   return {
     addressId: null,
+    pharmacyId: selectedPharmacy?.id ?? null,
     recipientName,
     recipientPhone,
-    shippingAddress: data.pickupLocation ?? DEFAULT_PICKUP_LOCATION,
+    shippingAddress: selectedPharmacy
+      ? `${selectedPharmacy.pharmacyName} — ${selectedPharmacy.address}`
+      : (data.pickupLocation ?? DEFAULT_PICKUP_LOCATION),
     area: null,
   };
 }
@@ -149,6 +159,7 @@ export const orderService = {
           orderCode: generateOrderCode(),
           userId: user.accountId,
           addressId: shipping.addressId,
+          pharmacyId: shipping.pharmacyId,
           recipientName: shipping.recipientName,
           recipientPhone: shipping.recipientPhone,
           shippingAddress: shipping.shippingAddress,
@@ -176,6 +187,11 @@ export const orderService = {
 
       // Trừ tồn kho theo FEFO sau khi có order.id; nếu thiếu hàng sẽ rollback cả đơn.
       await inventoryService.deductStock(order.id, deductItems, tx);
+
+      // Nếu khách chọn nhận tại nhà thuốc cụ thể, kiểm tra và giữ tồn kho tại cửa hàng đó.
+      if (shipping.pharmacyId) {
+        await pharmacyService.reservePickupStock(shipping.pharmacyId, deductItems, tx);
+      }
 
       // Ghi nhận đã dùng 1 lượt mã giảm giá (nguyên tử chống vượt lượt).
       if (promotionId) {
@@ -256,6 +272,9 @@ export const orderService = {
       }
 
       await inventoryService.restoreStock(order.id, tx);
+      if (order.pharmacyId) {
+        await pharmacyService.restorePickupStock(order.pharmacyId, order.items, tx);
+      }
       if (order.promotionId) {
         await promotionService.release(order.promotionId, tx);
       }
@@ -367,6 +386,9 @@ export const orderService = {
 
       if (nextStatus === ORDER_STATUS.CANCELLED) {
         await inventoryService.restoreStock(order.id, tx);
+        if (order.pharmacyId) {
+          await pharmacyService.restorePickupStock(order.pharmacyId, order.items, tx);
+        }
         if (order.promotionId) {
           await promotionService.release(order.promotionId, tx);
         }

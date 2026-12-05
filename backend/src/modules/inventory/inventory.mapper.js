@@ -14,7 +14,7 @@ export function toBatchResponse(batch, today) {
     batchNumber: batch.batchNumber,
     expiryDate: toDateOnly(batch.expiryDate),
     daysToExpiry: diffInDays(batch.expiryDate, today),
-    expiryStatus: getExpiryStatus(batch.expiryDate, today),
+    expiryStatus: batch.remainingQty <= 0 ? 'EMPTY' : getExpiryStatus(batch.expiryDate, today),
     importedQty: batch.importedQty,
     remainingQty: batch.remainingQty,
     importPrice: toNumber(batch.importPrice),

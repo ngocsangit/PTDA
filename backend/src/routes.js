@@ -12,6 +12,7 @@ import orderRoutes from './modules/order/order.routes.js';
 import paymentRoutes from './modules/payment/payment.routes.js';
 import prescriptionRoutes from './modules/prescription/prescription.routes.js';
 import reportRoutes from './modules/report/report.routes.js';
+import pharmacyRoutes from './modules/pharmacy/pharmacy.routes.js';
 import { sendOk } from './common/utils/apiResponse.js';
 
 const router = Router();
@@ -35,5 +36,6 @@ router.use(orderRoutes);
 router.use(paymentRoutes);
 router.use(prescriptionRoutes);
 router.use(reportRoutes);
+router.use(pharmacyRoutes);
 
 export default router;

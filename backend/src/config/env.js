@@ -44,6 +44,7 @@ export const env = {
   // Thư mục ảnh đơn thuốc (riêng tư, KHÔNG phục vụ công khai; chỉ truy cập qua API kiểm tra quyền).
   prescriptionDir: resolveDir(process.env.PRESCRIPTION_DIR || 'storage/prescriptions'),
   paymentMode: process.env.PAYMENT_MODE || 'sandbox',
+  googleMapsApiKey: (process.env.GOOGLE_MAPS_API_KEY || '').trim(),
 };
 
 if (!Number.isInteger(env.port) || env.port < 1 || env.port > 65535) {

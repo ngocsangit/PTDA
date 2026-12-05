@@ -4,12 +4,36 @@ import { PAYMENT_STATUS } from '../../common/constants/paymentStatus.js';
 const summaryInclude = {
   user: { select: { id: true, fullName: true, email: true } },
   prescription: { select: { status: true } },
+  pharmacy: {
+    select: {
+      id: true,
+      pharmacyName: true,
+      address: true,
+      province: true,
+      district: true,
+      phone: true,
+      openingHours: true,
+    },
+  },
   _count: { select: { items: true } },
 };
 
 const detailInclude = {
   user: { select: { id: true, fullName: true, email: true, phone: true } },
   promotion: { select: { id: true, code: true, campaignName: true } },
+  pharmacy: {
+    select: {
+      id: true,
+      pharmacyName: true,
+      address: true,
+      province: true,
+      district: true,
+      phone: true,
+      latitude: true,
+      longitude: true,
+      openingHours: true,
+    },
+  },
   items: {
     orderBy: { id: 'asc' },
     include: {

@@ -144,10 +144,11 @@ model Medicine {
   category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_thuoc_nhom")
   brand      Brand       @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_thuoc_thuong_hieu")
   updatedBy  User?       @relation("MedicineUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_thuoc_nguoi_sua")
-  batches    Batch[]
-  cartItems  CartItem[]
-  orderItems OrderItem[]
-  questions  Question[]
+  batches        Batch[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  questions      Question[]
+  pharmacyStocks PharmacyStock[]
 
   @@index([nameUnsigned], map: "idx_thuoc_ten_kd")
   @@index([activeIngredientUnsigned], map: "idx_thuoc_hc_kd")
@@ -236,6 +237,7 @@ model Order {
   orderCode            String   @unique(map: "uq_don_hang_ma") @map("ma_don") @db.VarChar(40)
   userId               Int      @map("nguoi_dung_id") @db.UnsignedInt
   addressId            Int?     @map("dia_chi_id") @db.UnsignedInt
+  pharmacyId           Int?     @map("nha_thuoc_id") @db.UnsignedInt
   recipientName        String   @map("ten_nguoi_nhan") @db.VarChar(150)
   recipientPhone       String   @map("sdt_nguoi_nhan") @db.VarChar(20)
   shippingAddress      String   @map("dia_chi_giao") @db.VarChar(500)
@@ -255,6 +257,7 @@ model Order {
 
   user          User                 @relation("OrderCustomer", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_don_hang_nguoi_dung")
   address       Address?             @relation(fields: [addressId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_don_hang_dia_chi")
+  pharmacy      Pharmacy?            @relation(fields: [pharmacyId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_don_hang_nha_thuoc")
   promotion     Promotion?           @relation(fields: [promotionId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_don_hang_mgg")
   items         OrderItem[]
   stockOuts     StockOut[]
@@ -265,6 +268,7 @@ model Order {
   @@index([userId, createdAt], map: "idx_don_hang_nguoi_dung")
   @@index([status, createdAt], map: "idx_don_hang_trang_thai")
   @@index([status, createdAt, totalAmount], map: "idx_don_hang_bao_cao")
+  @@index([pharmacyId], map: "idx_don_hang_nha_thuoc")
   @@map("don_hang")
 }
 
@@ -418,4 +422,41 @@ model Notification {
 
   @@index([userId, isRead, createdAt], map: "idx_thong_bao_user_doc")
   @@map("thong_bao")
+}
+
+model Pharmacy {
+  id           Int      @id @default(autoincrement()) @map("PharmacyID") @db.UnsignedInt
+  pharmacyName String   @map("PharmacyName") @db.VarChar(200)
+  address      String   @map("Address") @db.VarChar(500)
+  province     String   @map("Province") @db.VarChar(120)
+  district     String   @map("District") @db.VarChar(120)
+  phone        String   @map("Phone") @db.VarChar(30)
+  latitude     Decimal  @map("Latitude") @db.Decimal(10, 7)
+  longitude    Decimal  @map("Longitude") @db.Decimal(10, 7)
+  openingHours String   @default("07:00 - 22:00") @map("OpeningHours") @db.VarChar(120)
+  isActive     Boolean  @default(true) @map("IsActive")
+  createdAt    DateTime @default(now()) @map("CreatedAt") @db.DateTime(0)
+  updatedAt    DateTime @updatedAt @map("UpdatedAt") @db.DateTime(0)
+
+  orders Order[]
+  stocks PharmacyStock[]
+
+  @@index([isActive, province, district], map: "idx_pharmacies_region")
+  @@index([latitude, longitude], map: "idx_pharmacies_coords")
+  @@map("pharmacies")
+}
+
+model PharmacyStock {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  pharmacyId Int      @map("PharmacyID") @db.UnsignedInt
+  medicineId Int      @map("thuoc_id") @db.UnsignedInt
+  quantity   Int      @default(0) @map("so_luong") @db.UnsignedInt
+  updatedAt  DateTime @updatedAt @map("ngay_cap_nhat") @db.DateTime(0)
+
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_ton_kho_nt_nha_thuoc")
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fk_ton_kho_nt_thuoc")
+
+  @@unique([pharmacyId, medicineId], map: "uq_ton_kho_nt_thuoc")
+  @@index([medicineId], map: "idx_ton_kho_nt_thuoc")
+  @@map("pharmacy_stocks")
 }

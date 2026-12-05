@@ -3,7 +3,7 @@ import { prisma } from '../../config/db.js';
 // Dùng chung để mapper luôn nhận đủ category/brand.
 const listInclude = {
   category: { select: { id: true, code: true, name: true } },
-  brand: { select: { id: true, code: true, name: true } },
+  brand: { select: { id: true, code: true, name: true, country: true } },
 };
 
 export const medicineRepository = {

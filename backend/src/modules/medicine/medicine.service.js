@@ -53,8 +53,10 @@ function buildWhere(query, { adminView }) {
     if (query.maxPrice !== undefined) where.price.lte = query.maxPrice;
   }
 
-  if (query.inStock) {
+  if (query.inStock === true) {
     where.batches = { some: { remainingQty: { gt: 0 }, expiryDate: { gt: todayDate() } } };
+  } else if (query.inStock === false) {
+    where.NOT = { batches: { some: { remainingQty: { gt: 0 }, expiryDate: { gt: todayDate() } } } };
   }
   return where;
 }

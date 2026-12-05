@@ -9,7 +9,13 @@ export const inventoryRepository = {
   findBatchByNumber: (medicineId, batchNumber, db = prisma) =>
     db.batch.findUnique({ where: { medicineId_batchNumber: { medicineId, batchNumber } } }),
 
+  findBatchById: (id, db = prisma) =>
+    db.batch.findUnique({ where: { id }, include: batchInclude }),
+
   createBatch: (data, db = prisma) => db.batch.create({ data, include: batchInclude }),
+
+  updateBatch: (id, data, db = prisma) =>
+    db.batch.update({ where: { id }, data, include: batchInclude }),
 
   findBatchesWithCount: async ({ where, skip, take }, db = prisma) =>
     Promise.all([

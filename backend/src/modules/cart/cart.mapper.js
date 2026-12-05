@@ -29,6 +29,7 @@ export function toCartItemResponse(item, stockQuantity) {
             id: item.medicine.category.id,
             code: item.medicine.category.code,
             name: item.medicine.category.name,
+            isVisible: Boolean(item.medicine.category.isVisible),
           }
         : null,
     },

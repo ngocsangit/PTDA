@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { inventoryController } from './inventory.controller.js';
-import { alertsSchema, createBatchSchema, listBatchesSchema } from './inventory.schema.js';
+import {
+  alertsSchema,
+  createBatchSchema,
+  listBatchesSchema,
+  updateBatchStockSchema,
+} from './inventory.schema.js';
 import { auth } from '../../common/middlewares/auth.js';
 import { auditLogger } from '../../common/middlewares/auditLogger.js';
 import { authorize } from '../../common/middlewares/authorize.js';
@@ -65,6 +70,12 @@ router.post(
   validate(createBatchSchema),
   auditLogger('IMPORT_BATCH', 'lo_thuoc'),
   inventoryController.createBatch,
+);
+router.patch(
+  '/admin/inventory/batches/:id',
+  ...adminOnly,
+  validate(updateBatchStockSchema),
+  inventoryController.updateBatchStock,
 );
 router.get('/admin/inventory/alerts', ...adminOnly, validate(alertsSchema), inventoryController.getAlerts);
 

@@ -1,6 +1,7 @@
 import { inventoryRepository } from './inventory.repository.js';
 import { allocateFefo, getExpiryStatus, EXPIRY_STATUS, mergeItems } from './inventory.helper.js';
 import { toBatchResponse, toLowStockResponse } from './inventory.mapper.js';
+import { auditService } from '../audit/audit.service.js';
 import { withTransaction } from '../../config/db.js';
 import { AppError } from '../../common/utils/AppError.js';
 import { addDays, parseDateOnly, todayDate } from '../../common/utils/date.js';
@@ -48,6 +49,31 @@ export const inventoryService = {
       importedById: admin.accountId,
     });
     return toBatchResponse(batch, today);
+  },
+
+  /** Điều chỉnh số lượng tồn còn lại của một lô và ghi nhật ký thao tác. */
+  async updateBatchStock(admin, batchId, data, { ipAddress } = {}) {
+    const before = await inventoryRepository.findBatchById(batchId);
+    if (!before) throw new AppError(404, 'BATCH_NOT_FOUND', 'Không tìm thấy lô thuốc');
+
+    const nextImportedQty = Math.max(before.importedQty, data.remainingQty);
+    const after = await inventoryRepository.updateBatch(batchId, {
+      remainingQty: data.remainingQty,
+      importedQty: nextImportedQty,
+      ...(data.notes !== undefined ? { notes: data.notes } : {}),
+    });
+
+    await auditService.logChange({
+      userId: admin.accountId,
+      action: 'ADJUST_BATCH_STOCK',
+      targetType: 'lo_thuoc',
+      targetId: batchId,
+      before: { remainingQty: before.remainingQty, importedQty: before.importedQty, notes: before.notes },
+      after: { remainingQty: after.remainingQty, importedQty: after.importedQty, notes: after.notes },
+      ipAddress,
+    });
+
+    return toBatchResponse(after, todayDate());
   },
 
   /** US11: Danh sách lô, sắp theo hạn dùng gần nhất trước. */

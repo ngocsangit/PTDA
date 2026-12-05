@@ -3,6 +3,7 @@ import { EXPIRY_WARNING_DAYS } from '../../common/constants/limits.js';
 import {
   dateOnly,
   emptyToUndefined,
+  idParam,
   optionalPositiveInt,
   paginationQuery,
   positiveInt,
@@ -37,5 +38,17 @@ export const listBatchesSchema = {
 export const alertsSchema = {
   query: z.object({
     days: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(730).default(EXPIRY_WARNING_DAYS)),
+  }),
+};
+
+export const updateBatchStockSchema = {
+  params: idParam,
+  body: z.object({
+    remainingQty: z.coerce
+      .number({ message: 'Số lượng tồn phải là số' })
+      .int('Số lượng tồn phải là số nguyên')
+      .min(0, 'Số lượng tồn không được âm')
+      .max(1_000_000, 'Số lượng tồn tối đa 1.000.000'),
+    notes: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(255).nullable().optional()),
   }),
 };

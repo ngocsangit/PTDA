@@ -21,6 +21,13 @@ export const inventoryController = {
     sendOk(res, await inventoryService.listBatches(req.query), 'Lấy danh sách lô thuốc thành công');
   }),
 
+  updateBatchStock: asyncHandler(async (req, res) => {
+    const updated = await inventoryService.updateBatchStock(req.user, req.params.id, req.body, {
+      ipAddress: req.ip,
+    });
+    sendOk(res, updated, 'Đã cập nhật số lượng tồn lô thuốc');
+  }),
+
   getAlerts: asyncHandler(async (req, res) => {
     sendOk(res, await inventoryService.getAlerts(req.query), 'Lấy cảnh báo tồn kho thành công');
   }),
